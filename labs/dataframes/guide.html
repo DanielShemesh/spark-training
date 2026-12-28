@@ -1,0 +1,1979 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#060d19" />
+    <title>מעבדת Spark DataFrames | Flight Lab</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #060d19;
+        --panel: #0c192c;
+        --line: #203650;
+        --text: #e8f2ff;
+        --muted: #99afc8;
+        --mint: #65f5d1;
+        --blue: #76baff;
+        --violet: #b7a2ff;
+        --mono: Consolas, "Courier New", monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 25px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.8 "Segoe UI",
+          Arial,
+          sans-serif;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse at 80% 0%, #12384666, transparent 48%),
+          radial-gradient(ellipse at 0% 80%, #2d205340, transparent 50%),
+          linear-gradient(#5aa2d008 1px, transparent 1px),
+          linear-gradient(90deg, #5aa2d008 1px, transparent 1px);
+        background-size:
+          auto,
+          auto,
+          52px 52px,
+          52px 52px;
+      }
+      a {
+        color: var(--mint);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      ::selection {
+        background: var(--mint);
+        color: var(--bg);
+      }
+      code {
+        direction: ltr;
+        unicode-bidi: isolate;
+        display: inline-block;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        color: #b8e7ff;
+        font: 0.86em/1.6 var(--mono);
+      }
+      bdi {
+        unicode-bidi: isolate;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      summary:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 5px;
+      }
+      .scroll-track {
+        position: fixed;
+        top: 0;
+        right: 0;
+        left: 0;
+        height: 2px;
+        z-index: 10;
+      }
+      .scroll-track span {
+        display: block;
+        width: 0;
+        height: 100%;
+        background: var(--mint);
+        box-shadow: 0 0 15px var(--mint);
+      }
+      .shell {
+        max-width: 1500px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: 224px minmax(0, 1fr);
+      }
+      .sidebar {
+        height: 100vh;
+        position: sticky;
+        top: 0;
+        border-left: 1px solid var(--line);
+        padding: 30px 20px;
+        display: flex;
+        flex-direction: column;
+        background: #071220c9;
+        backdrop-filter: blur(16px);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .brand-icon {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        color: var(--mint);
+        border: 1px solid #65f5d166;
+        border-radius: 12px;
+        box-shadow:
+          inset 0 0 20px #65f5d10a,
+          0 0 25px #65f5d10a;
+      }
+      .brand-icon svg {
+        width: 25px;
+        height: 25px;
+        transform: rotate(-30deg);
+      }
+      .brand strong {
+        display: block;
+        font: 700 15px var(--mono);
+        letter-spacing: 1.5px;
+      }
+      .brand small {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .side-label {
+        color: #6f8aa8;
+        font-size: 11px;
+        margin: 42px 10px 13px;
+      }
+      .nav-link {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 13px;
+        border: 1px solid transparent;
+        padding: 12px 10px;
+        border-radius: 9px;
+        margin: 5px 0;
+        transition:
+          background 0.2s,
+          color 0.2s,
+          border-color 0.2s;
+      }
+      .nav-link:hover,
+      .nav-link.active {
+        color: var(--mint);
+        background: #11344680;
+        border-color: #234c5a;
+        text-decoration: none;
+      }
+      .nav-index {
+        font: 12px var(--mono);
+        color: #698aa5;
+        border: 1px solid #253e55;
+        border-radius: 5px;
+        width: 27px;
+        height: 27px;
+        display: grid;
+        place-items: center;
+      }
+      .nav-link.complete .nav-index {
+        color: var(--mint);
+        border-color: #378c7a;
+        background: #163c3a;
+      }
+      .side-bottom {
+        margin-top: auto;
+        border-top: 1px solid var(--line);
+        padding-top: 24px;
+      }
+      .progress-widget {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .progress-ring {
+        width: 61px;
+        height: 61px;
+        position: relative;
+        flex-shrink: 0;
+      }
+      .progress-ring svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+      }
+      .ring-track,
+      .ring-value {
+        fill: none;
+        stroke-width: 3;
+      }
+      .ring-track {
+        stroke: #1b3548;
+      }
+      .ring-value {
+        stroke: var(--mint);
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.6s;
+      }
+      .ring-text {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        direction: ltr;
+        font: 13px var(--mono);
+      }
+      .progress-copy {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .progress-copy strong {
+        display: block;
+        font-size: 13px;
+        color: var(--text);
+        font-weight: 500;
+      }
+      .side-note {
+        color: #67819d;
+        font-size: 11px;
+        margin: 15px 0 0;
+      }
+      .side-code {
+        margin-top: 22px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        direction: ltr;
+        font: 9px var(--mono);
+        letter-spacing: 1px;
+        color: #6887a2;
+      }
+      .side-code::before {
+        content: "";
+        height: 1px;
+        flex: 1;
+        background: var(--line);
+      }
+      main {
+        min-width: 0;
+        padding: 25px 36px 45px;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 24px;
+      }
+      .environment {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .signal {
+        width: 6px;
+        height: 6px;
+        background: var(--mint);
+        border-radius: 50%;
+        box-shadow: 0 0 14px #65f5d180;
+      }
+      .top-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid #304a66;
+        border-radius: 7px;
+        background: #0a1a2a;
+        color: #bad0e5;
+        padding: 7px 12px;
+        font-size: 12px;
+        transition:
+          border-color 0.2s,
+          color 0.2s,
+          box-shadow 0.2s;
+      }
+      .btn:hover {
+        border-color: var(--mint);
+        color: var(--mint);
+        box-shadow: 0 0 18px #65f5d10d;
+        text-decoration: none;
+      }
+      .btn.primary {
+        background: #123d3b;
+        border-color: #33786c;
+        color: #b4ffe8;
+      }
+      .top-progress {
+        font: 11px var(--mono);
+        color: var(--mint);
+        direction: ltr;
+        display: none;
+      }
+      .hero {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        border: 1px solid #2b4b67;
+        border-radius: 18px;
+        background: linear-gradient(115deg, #0c1c32, #0b1b2c 60%, #102d3b);
+        padding: 24px 30px 25px;
+        box-shadow: 0 25px 70px #00000030;
+        animation: arrive 0.7s both;
+      }
+      .hero::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          radial-gradient(460px circle at var(--mx, 30%) var(--my, 20%), #36cdb51c, transparent 75%),
+          linear-gradient(110deg, transparent 52%, #5ed1e907 52.2%, transparent 52.5%);
+      }
+      .hero-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        border-bottom: 1px solid #29475d;
+        padding-bottom: 14px;
+        color: #80a2bd;
+        font: 10px var(--mono);
+        letter-spacing: 1.6px;
+        direction: ltr;
+      }
+      .hero-top span:first-child {
+        color: var(--mint);
+      }
+      .hero-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 235px;
+        gap: 20px;
+        align-items: center;
+        padding: 30px 0 25px;
+      }
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--mint);
+        font-size: 12px;
+        margin: 0 0 10px;
+      }
+      .kicker::before {
+        content: "";
+        width: 24px;
+        height: 1px;
+        background: var(--mint);
+      }
+      h1 {
+        font-size: clamp(34px, 4.4vw, 57px);
+        line-height: 1.16;
+        letter-spacing: -1.5px;
+        margin: 0 0 16px;
+        font-weight: 750;
+      }
+      h1 bdi {
+        display: block;
+        text-align: right;
+        margin-top: 7px;
+        color: var(--mint);
+        font: 500 clamp(31px, 3.5vw, 46px) / 1.25 var(--mono);
+        letter-spacing: -1.5px;
+        text-shadow: 0 0 36px #65f5d125;
+      }
+      .hero-question {
+        font-size: 18px;
+        margin: 0 0 11px;
+        font-weight: 500;
+      }
+      .hero-note {
+        color: #a7bdd3;
+        font-size: 13px;
+        max-width: 520px;
+        margin: 0;
+      }
+      .hero-note code {
+        font-size: 11px;
+      }
+      .hero-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid #29475d;
+        padding-top: 19px;
+      }
+      .hero-stat {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding-right: 22px;
+        border-right: 1px solid #29475d;
+      }
+      .hero-stat:first-child {
+        padding-right: 0;
+        border-right: 0;
+      }
+      .hero-stat b {
+        font: 400 29px var(--mono);
+        color: #d8f0fb;
+        direction: ltr;
+      }
+      .hero-stat span {
+        font-size: 12px;
+        color: #9cb5cb;
+      }
+      .hero-stat:nth-child(2) b {
+        color: var(--mint);
+      }
+      .radar-wrap {
+        position: relative;
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+      }
+      .radar {
+        position: relative;
+        width: 205px;
+        height: 205px;
+        border: 1px solid #3b8d8e66;
+        border-radius: 50%;
+        background:
+          repeating-radial-gradient(circle, transparent 0 32px, #64d8cc26 33px, transparent 34px),
+          linear-gradient(transparent calc(50% - 0.5px), #5dd8cf33 50%, transparent calc(50% + 0.5px)),
+          linear-gradient(90deg, transparent calc(50% - 0.5px), #5dd8cf33 50%, transparent calc(50% + 0.5px));
+        box-shadow:
+          0 0 70px #38dec410,
+          inset 0 0 50px #2fc8b608;
+      }
+      .radar::before {
+        content: "";
+        position: absolute;
+        inset: 8px;
+        border: 1px dashed #3e918a55;
+        border-radius: 50%;
+        animation: orbit 90s linear infinite reverse;
+      }
+      .radar-sweep {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(
+          from 0deg,
+          transparent 0deg 265deg,
+          #65f5d118 320deg,
+          #65f5d145 359deg,
+          transparent 360deg
+        );
+        animation: orbit 12s linear infinite;
+      }
+      .plane {
+        position: absolute;
+        left: calc(50% - 22px);
+        top: calc(50% - 22px);
+        width: 44px;
+        height: 44px;
+        transform: rotate(35deg);
+        color: #b0ffec;
+        filter: drop-shadow(0 0 11px #65f5d180);
+      }
+      .blip {
+        position: absolute;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--mint);
+        box-shadow: 0 0 12px var(--mint);
+        animation: blip 4s ease-out infinite;
+      }
+      .blip::after {
+        content: "";
+        position: absolute;
+        inset: -5px;
+        border: 1px solid #65f5d140;
+        border-radius: 50%;
+      }
+      .blip.one {
+        top: 23%;
+        left: 34%;
+      }
+      .blip.two {
+        top: 65%;
+        left: 20%;
+        animation-delay: 1.3s;
+      }
+      .blip.three {
+        top: 68%;
+        left: 74%;
+        animation-delay: 2.7s;
+      }
+      .radar-label {
+        position: absolute;
+        direction: ltr;
+        color: #8cc0bf;
+        font: 8px var(--mono);
+        letter-spacing: 1px;
+      }
+      .radar-label.north {
+        top: 2px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .radar-label.south {
+        bottom: -2px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+      .radar-tag {
+        position: absolute;
+        right: 0;
+        top: 52%;
+        font: 8px var(--mono);
+        color: #6aa3aa;
+        direction: ltr;
+        transform: translateX(10px);
+      }
+      .dataset {
+        border: 1px solid var(--line);
+        background: #0b1828a6;
+        border-radius: 10px;
+        margin: 20px 0 25px;
+        overflow: hidden;
+        transition: border-color 0.2s;
+        animation: arrive 0.7s 0.08s both;
+      }
+      .dataset[open],
+      .dataset:hover {
+        border-color: #3b6a7c;
+      }
+      .dataset summary {
+        cursor: pointer;
+        list-style: none;
+        padding: 14px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        font-size: 13px;
+        color: #b5d4df;
+      }
+      .dataset summary::-webkit-details-marker {
+        display: none;
+      }
+      .dataset-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .file-icon {
+        color: var(--mint);
+        font: 16px var(--mono);
+      }
+      .chevron {
+        display: inline-block;
+        color: var(--mint);
+        font: 18px var(--mono);
+        transition: transform 0.2s;
+      }
+      .dataset[open] .chevron {
+        transform: rotate(45deg);
+      }
+      .dataset summary code {
+        font-size: 11px;
+        color: #7fa9bf;
+      }
+      .dataset-content {
+        padding: 0 18px 15px;
+        border-top: 1px solid var(--line);
+      }
+      .dataset-content p {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 0;
+      }
+      .table-wrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin-top: 10px;
+      }
+      th,
+      td {
+        text-align: right;
+        border-bottom: 1px solid #203650;
+        padding: 7px 9px;
+      }
+      th {
+        color: var(--mint);
+        font-weight: 500;
+      }
+      td:first-child {
+        white-space: nowrap;
+      }
+      td {
+        color: #b3c8dd;
+      }
+      .lab-card {
+        --glow: #65f5d1;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background: linear-gradient(120deg, #101e33, #0b182a);
+        border: 1px solid #29415c;
+        border-radius: 13px;
+        padding: 22px 26px 17px;
+        margin: 14px 0;
+        transition:
+          border-color 0.25s,
+          box-shadow 0.25s,
+          transform 0.25s;
+        animation: arrive 0.65s 0.15s both;
+        scroll-margin-top: 25px;
+      }
+      .lab-card:nth-of-type(2) {
+        --glow: #76baff;
+        animation-delay: 0.23s;
+      }
+      .lab-card:nth-of-type(3) {
+        --glow: #b7a2ff;
+        animation-delay: 0.31s;
+      }
+      .lab-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background: radial-gradient(
+          350px circle at var(--mx, 10%) var(--my, 20%),
+          color-mix(in srgb, var(--glow) 8%, transparent),
+          transparent 75%
+        );
+        opacity: 0;
+        transition: opacity 0.35s;
+      }
+      .lab-card:hover {
+        border-color: color-mix(in srgb, var(--glow) 45%, #203650);
+        transform: translateY(-2px);
+        box-shadow: 0 14px 35px #00000020;
+      }
+      .lab-card:hover::before {
+        opacity: 1;
+      }
+      .lab-card.complete {
+        border-color: #3c8d7c;
+        box-shadow: inset 3px 0 #65f5d1;
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .heading-group {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .stage-number {
+        font: 500 28px var(--mono);
+        color: var(--glow);
+        line-height: 1;
+        position: relative;
+      }
+      .stage-number::after {
+        content: "";
+        display: block;
+        width: 22px;
+        height: 2px;
+        margin: 8px 0 0;
+        background: var(--glow);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 50%, transparent);
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.4;
+        margin: 0;
+        font-weight: 650;
+      }
+      .skills {
+        font-size: 11px;
+        color: #83a1bd;
+        margin: 3px 0 0;
+      }
+      .skills.ltr {
+        direction: ltr;
+        text-align: right;
+        font: 10px/1.8 var(--mono);
+      }
+      .card-glyph {
+        width: 35px;
+        height: 35px;
+        border: 1px solid #29445e;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        color: var(--glow);
+        font: 14px var(--mono);
+        background: #142c412e;
+      }
+      .card-glyph svg {
+        width: 17px;
+        height: 17px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      ol {
+        list-style: none;
+        counter-reset: task;
+        padding: 0;
+        margin: 20px 0 17px;
+      }
+      li {
+        counter-increment: task;
+        position: relative;
+        padding: 5px 32px 5px 0;
+        font-size: 14px;
+        color: #cbdced;
+      }
+      li::before {
+        content: counter(task, decimal-leading-zero);
+        position: absolute;
+        right: 0;
+        top: 9px;
+        font: 10px/1.8 var(--mono);
+        color: #6d8aa6;
+      }
+      .card-footer {
+        border-top: 1px solid #203650;
+        padding-top: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .done-label {
+        font-size: 12px;
+        color: #94b0c7;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .done-label input {
+        appearance: none;
+        width: 17px;
+        height: 17px;
+        border: 1px solid #4c6882;
+        border-radius: 4px;
+        background: #091523;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        margin: 0;
+        transition:
+          background 0.2s,
+          border-color 0.2s,
+          box-shadow 0.2s;
+      }
+      .done-label input:checked {
+        background: var(--mint);
+        border-color: var(--mint);
+        box-shadow: 0 0 13px #65f5d125;
+      }
+      .done-label input:checked::after {
+        content: "✓";
+        color: #06251e;
+        font: bold 12px Arial;
+      }
+      .stage-status {
+        direction: ltr;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font: 8px var(--mono);
+        letter-spacing: 1px;
+        color: #6e8da5;
+      }
+      .stage-status::before {
+        content: "";
+        width: 4px;
+        height: 4px;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+      }
+      .complete .stage-status {
+        color: var(--mint);
+      }
+      .complete .stage-status::before {
+        background: var(--mint);
+        box-shadow: 0 0 8px #65f5d160;
+      }
+      .card-glint {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(105deg, transparent 25%, #65f5d110 50%, transparent 75%);
+        transform: translateX(120%);
+        opacity: 0;
+      }
+      .celebrate .card-glint {
+        animation: glint 0.85s ease-out;
+      }
+      .submission {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 18px 20px;
+        margin-top: 23px;
+        background: linear-gradient(110deg, #142a302e, #133b3540);
+        border: 1px solid #27594f;
+        border-radius: 10px;
+        color: #a9cfc5;
+        font-size: 13px;
+      }
+      .submission-icon {
+        color: var(--mint);
+        font: 19px/1.5 var(--mono);
+      }
+      .submission strong {
+        color: #d4f9ec;
+      }
+      .submission p {
+        margin: 0;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        padding: 22px 2px 0;
+        color: #62819b;
+        font-size: 11px;
+      }
+      .footer bdi {
+        font: 9px var(--mono);
+        letter-spacing: 1px;
+      }
+      .toast {
+        position: fixed;
+        bottom: 25px;
+        left: 25px;
+        border: 1px solid #489b85;
+        background: #0b2d2b;
+        color: #c6ffeb;
+        border-radius: 9px;
+        box-shadow: 0 12px 50px #0005;
+        padding: 11px 20px;
+        font-size: 14px;
+        opacity: 0;
+        transform: translateY(15px);
+        transition:
+          opacity 0.25s,
+          transform 0.25s;
+        pointer-events: none;
+        z-index: 20;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .page-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .page-counter {
+        color: var(--mint);
+      }
+      .page-menu {
+        display: none;
+      }
+      .lab-page:focus,
+      .lab-page h1:focus,
+      .lab-page h2:focus {
+        outline: none;
+      }
+      .download-panel {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 20px 22px;
+        margin-top: 20px;
+        border: 1px solid #33786c;
+        border-radius: 12px;
+        background: linear-gradient(110deg, #102b32, #0c222b);
+      }
+      .download-panel h2 {
+        font-size: 18px;
+      }
+      .download-panel a:not(.btn) {
+        color: var(--mint);
+      }
+      .download-panel p {
+        margin: 5px 0 0;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .download-panel .btn {
+        flex-shrink: 0;
+        padding: 11px 18px;
+        font-size: 14px;
+      }
+      .question-intro {
+        margin: 22px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .question-list {
+        margin: 14px 0 22px;
+      }
+      .question-list li {
+        padding: 17px 43px 17px 15px;
+        margin: 10px 0;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #07142280;
+      }
+      .question-list li::before {
+        top: 20px;
+        right: 14px;
+        color: var(--glow);
+      }
+      #stage-2 {
+        --glow: var(--blue);
+      }
+      #stage-3 {
+        --glow: var(--violet);
+      }
+      .page-navigation {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+      }
+      .page-navigation .btn {
+        padding: 10px 16px;
+        font-size: 13px;
+      }
+      .page-navigation .btn[aria-disabled="true"] {
+        opacity: 0.4;
+        pointer-events: none;
+      }
+      .submission {
+        margin-bottom: 0;
+      }
+      @media (max-width: 960px) {
+        .page-menu {
+          display: flex;
+          gap: 7px;
+          margin: 0 0 20px;
+        }
+        .page-menu .nav-link {
+          flex: 1;
+          justify-content: center;
+          margin: 0;
+          padding: 9px 7px;
+          font-size: 12px;
+          background: #0b1828;
+        }
+        .page-menu .nav-link.active {
+          background: #11344680;
+        }
+        .page-menu .nav-index {
+          width: 23px;
+          height: 23px;
+          font-size: 10px;
+        }
+      }
+      @media (max-width: 620px) {
+        .page-bar {
+          font-size: 11px;
+          margin-bottom: 12px;
+        }
+        .page-menu {
+          gap: 5px;
+          margin-bottom: 16px;
+        }
+        .page-menu .nav-link {
+          font-size: 11px;
+          gap: 5px;
+          padding: 8px 4px;
+        }
+        .page-menu .nav-index {
+          display: none;
+        }
+        .download-panel {
+          align-items: stretch;
+          flex-direction: column;
+          gap: 14px;
+          padding: 17px;
+        }
+        .download-panel .btn {
+          justify-content: center;
+          font-size: 13px;
+        }
+        .question-intro {
+          font-size: 12px;
+        }
+        .question-list li {
+          padding: 14px 34px 14px 12px;
+        }
+        .question-list li::before {
+          right: 11px;
+          top: 17px;
+        }
+        .page-navigation .btn {
+          padding: 9px 11px;
+          font-size: 12px;
+        }
+        .page-navigation {
+          margin-top: 20px;
+        }
+      }
+      @media print {
+        .page-bar,
+        .page-menu,
+        .page-navigation,
+        .download-panel {
+          display: none !important;
+        }
+        .lab-page[hidden] {
+          display: block !important;
+        }
+        .lab-page + .lab-page {
+          break-before: page;
+        }
+        .question-list li {
+          background: white;
+          border-color: #bdcbd7;
+        }
+        .question-intro {
+          color: #283d55;
+        }
+      }
+      @keyframes orbit {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes blip {
+        0%,
+        100% {
+          opacity: 0.45;
+          box-shadow: 0 0 8px #65f5d140;
+        }
+        40% {
+          opacity: 1;
+          box-shadow: 0 0 16px #65f5d180;
+        }
+      }
+      @keyframes arrive {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes glint {
+        0% {
+          opacity: 0;
+          transform: translateX(120%);
+        }
+        20% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translateX(-120%);
+        }
+      }
+      @media (min-width: 1500px) {
+        .shell {
+          border-right: 1px solid var(--line);
+          border-left: 1px solid var(--line);
+        }
+      }
+      @media (max-width: 1180px) {
+        .shell {
+          grid-template-columns: 200px minmax(0, 1fr);
+        }
+        main {
+          padding: 22px 24px 40px;
+        }
+        .sidebar {
+          padding: 26px 14px;
+        }
+        .hero {
+          padding: 22px 24px;
+        }
+        .hero-body {
+          grid-template-columns: minmax(0, 1fr) 190px;
+          gap: 12px;
+        }
+        .radar {
+          width: 170px;
+          height: 170px;
+        }
+        .hero-question {
+          font-size: 16px;
+        }
+        .hero-stat {
+          gap: 10px;
+        }
+        .hero-stat b {
+          font-size: 25px;
+        }
+      }
+      @media (max-width: 960px) {
+        .shell {
+          grid-template-columns: 1fr;
+        }
+        .sidebar {
+          display: none;
+        }
+        main {
+          max-width: 940px;
+          width: 100%;
+          margin: auto;
+          padding: 22px 26px 40px;
+        }
+        .hero-body {
+          grid-template-columns: minmax(0, 1fr) 210px;
+        }
+        .radar {
+          width: 185px;
+          height: 185px;
+        }
+        .top-progress {
+          display: block;
+        }
+        h1 {
+          font-size: 48px;
+        }
+        h1 bdi {
+          font-size: 40px;
+        }
+      }
+      @media (max-width: 620px) {
+        main {
+          padding: 16px 14px 30px;
+        }
+        .topbar {
+          gap: 8px;
+          margin-bottom: 17px;
+        }
+        .environment {
+          font-size: 10px;
+          gap: 6px;
+        }
+        .btn {
+          font-size: 10px;
+          padding: 6px 8px;
+        }
+        .btn.print {
+          display: none;
+        }
+        .top-progress {
+          font-size: 10px;
+        }
+        .hero {
+          padding: 18px 20px;
+          border-radius: 13px;
+        }
+        .hero-top {
+          font-size: 8px;
+          letter-spacing: 0.8px;
+        }
+        .hero-body {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 24px 0 22px;
+        }
+        .radar-wrap {
+          display: none;
+        }
+        h1 {
+          font-size: 43px;
+        }
+        h1 bdi {
+          font-size: 37px;
+        }
+        .hero-question {
+          font-size: 16px;
+        }
+        .hero-note {
+          font-size: 12px;
+        }
+        .hero-stats {
+          padding-top: 16px;
+        }
+        .hero-stat {
+          display: block;
+          padding-right: 0;
+          text-align: center;
+        }
+        .hero-stat b {
+          display: block;
+          font-size: 25px;
+        }
+        .hero-stat span {
+          font-size: 10px;
+        }
+        .dataset {
+          margin: 16px 0 21px;
+        }
+        .dataset summary {
+          padding: 12px 13px;
+          gap: 8px;
+        }
+        .dataset-title {
+          gap: 7px;
+          font-size: 12px;
+        }
+        .dataset summary code {
+          font-size: 9px;
+        }
+        .dataset-content {
+          padding: 0 10px 12px;
+        }
+        th,
+        td {
+          padding: 6px;
+          font-size: 11px;
+        }
+        .lab-card {
+          padding: 20px 17px 16px;
+          border-radius: 11px;
+        }
+        .heading-group {
+          gap: 12px;
+        }
+        .stage-number {
+          font-size: 25px;
+        }
+        h2 {
+          font-size: 19px;
+        }
+        .skills {
+          font-size: 10px;
+        }
+        .skills.ltr {
+          font-size: 8px;
+        }
+        .card-glyph {
+          width: 29px;
+          height: 29px;
+          border-radius: 7px;
+        }
+        .card-glyph svg {
+          width: 15px;
+          height: 15px;
+        }
+        ol {
+          margin: 17px 0 15px;
+        }
+        li {
+          font-size: 13px;
+          padding: 5px 24px 5px 0;
+        }
+        li::before {
+          font-size: 9px;
+        }
+        .done-label {
+          font-size: 11px;
+        }
+        .stage-status {
+          font-size: 7px;
+        }
+        .submission {
+          padding: 15px;
+          font-size: 12px;
+        }
+        .footer {
+          font-size: 10px;
+          align-items: flex-start;
+        }
+        .footer bdi {
+          font-size: 8px;
+          letter-spacing: 0.3px;
+        }
+        .toast {
+          bottom: 16px;
+          left: 16px;
+          right: 16px;
+          font-size: 13px;
+          text-align: center;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+        .radar-sweep {
+          transform: rotate(35deg);
+        }
+      }
+      @media print {
+        :root {
+          color-scheme: light;
+          --text: #132138;
+          --muted: #354961;
+          --mint: #09675d;
+          --line: #bbc8d4;
+        }
+        body {
+          background: white;
+          font-size: 12pt;
+        }
+        body::before,
+        .sidebar,
+        .topbar,
+        .scroll-track,
+        .radar-wrap,
+        .card-glyph,
+        .card-glint,
+        .toast,
+        .footer,
+        .stage-status {
+          display: none !important;
+        }
+        .shell {
+          display: block;
+        }
+        main {
+          padding: 0;
+          max-width: none;
+        }
+        .hero,
+        .lab-card,
+        .dataset,
+        .submission {
+          background: white;
+          box-shadow: none;
+          border-color: #bdcbd7;
+          animation: none;
+          transform: none;
+        }
+        .hero {
+          padding: 12px 18px;
+        }
+        .hero::before,
+        .lab-card::before {
+          display: none;
+        }
+        .hero-body {
+          display: block;
+          padding: 12px 0;
+        }
+        .hero-top {
+          padding-bottom: 8px;
+        }
+        .hero-note,
+        .hero-question,
+        li,
+        .skills,
+        .done-label,
+        .hero-stat span,
+        .hero-stat b,
+        .submission {
+          color: #283d55;
+        }
+        h1 {
+          font-size: 25pt;
+          margin-bottom: 8px;
+        }
+        h1 bdi {
+          font-size: 23pt;
+          color: #09675d;
+          text-shadow: none;
+        }
+        .hero-stats {
+          padding-top: 10px;
+        }
+        .hero-stat b {
+          font-size: 18pt;
+        }
+        .hero-stat span {
+          font-size: 9pt;
+        }
+        .lab-card {
+          break-inside: avoid;
+          padding: 12px 18px;
+          margin: 12px 0;
+        }
+        .lab-card.complete {
+          box-shadow: none;
+        }
+        h2 {
+          font-size: 17pt;
+        }
+        .stage-number {
+          color: #09675d;
+        }
+        .stage-number::after {
+          box-shadow: none;
+        }
+        .skills {
+          font-size: 8pt;
+        }
+        li {
+          font-size: 10pt;
+          padding-top: 3px;
+          padding-bottom: 3px;
+        }
+        ol {
+          margin: 10px 0;
+        }
+        .card-footer {
+          padding-top: 8px;
+        }
+        code {
+          color: #174a70;
+        }
+        .dataset {
+          margin: 12px 0;
+        }
+        details:not([open]) {
+          display: none;
+        }
+        .submission {
+          padding: 12px 18px;
+          margin-top: 16px;
+        }
+        .submission strong {
+          color: #132138;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="scroll-track" aria-hidden="true"><span id="scroll-progress"></span></div>
+    <div class="shell">
+      <aside class="sidebar" aria-label="ניווט במעבדה">
+        <a class="brand" href="#intro" aria-label="תחילת המעבדה">
+          <span class="brand-icon" aria-hidden="true"
+            ><svg viewBox="0 0 64 64" fill="currentColor">
+              <path d="M32 3l5 22 20 12v5L37 36l-1 16 8 6v3l-12-4-12 4v-3l8-6-1-16L7 42v-5l20-12z" /></svg
+          ></span>
+          <span><strong dir="ltr">FLIGHT LAB</strong><small>מעבדת Spark DataFrames</small></span>
+        </a>
+        <p class="side-label">מסלול המעבדה</p>
+        <nav>
+          <a class="nav-link active" href="#intro" data-page-link aria-current="page"
+            ><span class="nav-index" aria-hidden="true">↓</span><span>הכנה ונתונים</span></a
+          >
+          <a class="nav-link" href="#stage-1" data-nav="1" data-page-link
+            ><span class="nav-index">01</span><span>טעינה והיכרות</span></a
+          >
+          <a class="nav-link" href="#stage-2" data-nav="2" data-page-link
+            ><span class="nav-index">02</span><span>סינון והוספת עמודה</span></a
+          >
+          <a class="nav-link" href="#stage-3" data-nav="3" data-page-link
+            ><span class="nav-index">03</span><span>סיכום ושמירה</span></a
+          >
+        </nav>
+        <div class="side-bottom">
+          <div class="progress-widget">
+            <div class="progress-ring">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle class="ring-track" cx="32" cy="32" r="27" />
+                <circle class="ring-value" id="ring-value" cx="32" cy="32" r="27" pathLength="100" /></svg
+              ><span class="ring-text" id="ring-text">0/3</span>
+            </div>
+            <div class="progress-copy">
+              <strong>ההתקדמות שלך</strong
+              ><span id="progress-description" aria-live="polite">מוכנים להמראה</span>
+            </div>
+          </div>
+          <p class="side-note">סימון השלבים נשמר בדפדפן.</p>
+          <div class="side-code" aria-hidden="true">SPARK / FLIGHT OPERATIONS</div>
+        </div>
+      </aside>
+
+      <main>
+        <div class="topbar">
+          <span class="environment"
+            ><i class="signal" aria-hidden="true"></i>סביבת תרגול · נתונים מדומים</span
+          >
+          <div class="top-actions">
+            <span class="top-progress" id="top-progress" aria-label="שלבים שהושלמו">0/3</span
+            ><button class="btn print" type="button" id="print">הדפסה / PDF</button
+            ><a
+              class="btn primary"
+              href="http://127.0.0.1:8888/lab/tree/work/labs/dataframes/template.ipynb"
+              target="_blank"
+              rel="noopener noreferrer"
+              >פתיחת המחברת <span aria-hidden="true">↗</span></a
+            >
+          </div>
+        </div>
+
+        <div class="page-bar">
+          <span id="page-name">הכנה ונתונים</span
+          ><span class="page-counter" id="page-counter" aria-live="polite" aria-atomic="true"
+            >עמוד 1 מתוך 4</span
+          >
+        </div>
+        <nav class="page-menu" aria-label="עמודי המעבדה">
+          <a class="nav-link active" href="#intro" data-page-link aria-current="page">התחלה</a>
+          <a class="nav-link" href="#stage-1" data-nav="1" data-page-link
+            ><span class="nav-index">01</span><span>שלב 1</span></a
+          >
+          <a class="nav-link" href="#stage-2" data-nav="2" data-page-link
+            ><span class="nav-index">02</span><span>שלב 2</span></a
+          >
+          <a class="nav-link" href="#stage-3" data-nav="3" data-page-link
+            ><span class="nav-index">03</span><span>שלב 3</span></a
+          >
+        </nav>
+
+        <section class="lab-page" id="intro" data-page aria-labelledby="intro-title">
+          <header class="hero" data-glow>
+            <div class="hero-top"><span>FLIGHT OPS / TRAINING</span><span>PYSPARK 4.2.0</span></div>
+            <div class="hero-body">
+              <div class="hero-copy">
+                <p class="kicker">ניתוח נתוני טיסות ומטוסים</p>
+                <h1 id="intro-title" tabindex="-1">מעבדת Spark <bdi>DataFrames</bdi></h1>
+                <p class="hero-question">באיזה דגם מטוס נרשם האיחור הממוצע הגבוה ביותר בטיסות שהושלמו?</p>
+                <p class="hero-note">
+                  פתרו במחברת <code>template.ipynb</code> באמצעות PySpark DataFrame API. כל שורה
+                  מייצגת טיסה מתוכננת. כל הנתונים מדומים.
+                </p>
+              </div>
+              <div class="radar-wrap" aria-hidden="true">
+                <span class="radar-label north">N / 000°</span>
+                <div class="radar">
+                  <div class="radar-sweep"></div>
+                  <span class="blip one"></span><span class="blip two"></span><span class="blip three"></span
+                  ><svg class="plane" viewBox="0 0 64 64" fill="currentColor">
+                    <path d="M32 3l5 22 20 12v5L37 36l-1 16 8 6v3l-12-4-12 4v-3l8-6-1-16L7 42v-5l20-12z" />
+                  </svg>
+                </div>
+                <span class="radar-tag">DF-01</span
+                ><span class="radar-label south">SIMULATED FLIGHT DATA</span>
+              </div>
+            </div>
+            <div class="hero-stats">
+              <div class="hero-stat"><b>03</b><span>שלבי מעבדה</span></div>
+              <div class="hero-stat"><b>120</b><span>טיסות מדומות</span></div>
+              <div class="hero-stat"><b>06</b><span>דגמי מטוסים</span></div>
+            </div>
+          </header>
+
+          <div class="download-panel">
+            <div>
+              <h2>איך מתחילים?</h2>
+              <p>
+                הפעילו את JupyterLab לפי אפשרות 2 ב־<a href="../../README.md">README</a> של המאגר.
+                פתחו את <code>template.ipynb</code> והריצו את התא הראשון באמצעות <bdi>Shift+Enter</bdi>.
+                כשהתוצאה היא <code>3</code>, עברו לשלב הראשון. הקובץ <code>flights.csv</code> כבר נמצא לצד המחברת.
+              </p>
+            </div>
+            <a class="btn primary" id="download-csv" href="flights.csv" download="flights.csv"
+              ><span aria-hidden="true">↓</span>הורדת קובץ CSV</a
+            >
+          </div>
+
+          <details class="dataset">
+            <summary>
+              <span class="dataset-title"
+                ><span class="file-icon" aria-hidden="true">⊞</span>היכרות עם הנתונים
+                <code>flights.csv</code></span
+              ><span class="chevron" aria-hidden="true">+</span>
+            </summary>
+            <div class="dataset-content">
+              <p>הקובץ: <code>flights.csv</code></p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>עמודה</th>
+                      <th>משמעות</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>flight_id</code></td>
+                      <td>מזהה ייחודי של טיסה</td>
+                    </tr>
+                    <tr>
+                      <td><code>flight_date</code></td>
+                      <td>תאריך הטיסה המתוכנן, <code>yyyy-MM-dd</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>aircraft_id</code></td>
+                      <td>מזהה המטוס; אותו מטוס עשוי להופיע בכמה טיסות</td>
+                    </tr>
+                    <tr>
+                      <td><code>aircraft_model</code></td>
+                      <td>דגם המטוס</td>
+                    </tr>
+                    <tr>
+                      <td><code>origin</code> / <code>destination</code></td>
+                      <td>קודי שדות המוצא והיעד</td>
+                    </tr>
+                    <tr>
+                      <td><code>distance_km</code></td>
+                      <td>מרחק המסלול המתוכנן בק״מ</td>
+                    </tr>
+                    <tr>
+                      <td><code>passengers</code></td>
+                      <td>מספר נוסעים בפועל; 0 בטיסה שבוטלה</td>
+                    </tr>
+                    <tr>
+                      <td><code>delay_minutes</code></td>
+                      <td>איחור בהגעה בדקות; מספר שלילי = הקדמה</td>
+                    </tr>
+                    <tr>
+                      <td><code>fuel_kg</code></td>
+                      <td>צריכת דלק בק״ג</td>
+                    </tr>
+                    <tr>
+                      <td><code>status</code></td>
+                      <td><code>COMPLETED</code> או <code>CANCELLED</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                תא ריק הוא ערך חסר. בטיסות שבוטלו חסרים איחור וצריכת דלק; בחלק מהטיסות שהושלמו חסר דיווח
+                איחור. אל תחליפו איחור חסר ב־0.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section
+          class="lab-page lab-card"
+          id="stage-1"
+          data-page
+          data-glow
+          aria-labelledby="stage-1-title"
+          hidden
+        >
+          <span class="card-glint" aria-hidden="true"></span>
+          <div class="card-head">
+            <div class="heading-group">
+              <span class="stage-number">01</span>
+              <div>
+                <h2 id="stage-1-title" tabindex="-1">טעינה והיכרות</h2>
+                <p class="skills">קריאת CSV · סכימה · ספירה · ערכים חסרים</p>
+              </div>
+            </div>
+            <span class="card-glyph" aria-hidden="true"
+              ><svg viewBox="0 0 24 24">
+                <ellipse cx="12" cy="5" rx="7" ry="3" />
+                <path d="M5 5v7c0 4 14 4 14 0V5M5 12v7c0 4 14 4 14 0v-7" /></svg
+            ></span>
+          </div>
+          <p class="question-intro">
+            שלב 1 מתוך 3 · שלוש שאלות לפתרון במחברת. השתמשו בקובץ <code>flights.csv</code>.
+          </p>
+          <ol class="question-list" aria-label="שאלות שלב 1">
+            <li>
+              טענו את קובץ הנתונים ל־DataFrame בשם <code>flights</code>, עם כותרות וזיהוי טיפוסים אוטומטי.
+            </li>
+            <li>הציגו סכימה, מספר שורות וחמש שורות לדוגמה.</li>
+            <li>הציגו את דגמי המטוסים הייחודיים וספרו כמה טיסות חסרות <code>delay_minutes</code>.</li>
+          </ol>
+          <div class="card-footer">
+            <label class="done-label"><input type="checkbox" data-stage="1" />סיימתי ובדקתי את הפלט</label
+            ><span class="stage-status" data-status="1" aria-hidden="true">READY</span>
+          </div>
+        </section>
+
+        <section
+          class="lab-page lab-card"
+          id="stage-2"
+          data-page
+          data-glow
+          aria-labelledby="stage-2-title"
+          hidden
+        >
+          <span class="card-glint" aria-hidden="true"></span>
+          <div class="card-head">
+            <div class="heading-group">
+              <span class="stage-number">02</span>
+              <div>
+                <h2 id="stage-2-title" tabindex="-1">סינון והוספת עמודה</h2>
+                <p class="skills ltr">filter · withColumn · when · select · orderBy</p>
+              </div>
+            </div>
+            <span class="card-glyph" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg
+            ></span>
+          </div>
+          <p class="question-intro">
+            שלב 2 מתוך 3 · שלוש שאלות לפתרון במחברת. המשיכו עם <code>flights</code> שיצרתם בשלב הקודם.
+          </p>
+          <ol class="question-list" aria-label="שאלות שלב 2">
+            <li>צרו DataFrame בשם <code>completed</code> שמכיל רק טיסות שהושלמו.</li>
+            <li>
+              הוסיפו ל־<code>completed</code> עמודת <code>delay_band</code>: <code>UNKNOWN</code> עבור ערך
+              חסר, <code>DELAYED</code> עבור איחור של 30 דקות ומעלה, ו־<code>ON_TIME</code> אחרת.
+            </li>
+            <li>
+              הציגו את חמש הטיסות המאחרות ביותר מתוך <code>completed</code>, בסדר איחור יורד: מזהה טיסה, דגם,
+              יעד ואיחור.
+            </li>
+          </ol>
+          <div class="card-footer">
+            <label class="done-label"><input type="checkbox" data-stage="2" />סיימתי ובדקתי את הפלט</label
+            ><span class="stage-status" data-status="2" aria-hidden="true">READY</span>
+          </div>
+        </section>
+
+        <section
+          class="lab-page lab-card"
+          id="stage-3"
+          data-page
+          data-glow
+          aria-labelledby="stage-3-title"
+          hidden
+        >
+          <span class="card-glint" aria-hidden="true"></span>
+          <div class="card-head">
+            <div class="heading-group">
+              <span class="stage-number">03</span>
+              <div>
+                <h2 id="stage-3-title" tabindex="-1">סיכום ושמירת תוצאות</h2>
+                <p class="skills ltr">groupBy · count · avg · sum · Parquet</p>
+              </div>
+            </div>
+            <span class="card-glyph" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M4 19h16M7 15v-4M12 15V5M17 15V8" /></svg
+            ></span>
+          </div>
+          <p class="question-intro">
+            שלב 3 מתוך 3 · שלוש שאלות לפתרון במחברת. המשיכו עם <code>completed</code> מהשלב הקודם.
+          </p>
+          <ol class="question-list" aria-label="שאלות שלב 3">
+            <li>
+              מתוך <code>completed</code>, בנו <code>model_summary</code> לפי דגם: מספר טיסות
+              <code>flight_count</code>, איחור ממוצע <code>avg_delay_minutes</code> וסך נוסעים
+              <code>total_passengers</code>. הציגו בסדר איחור ממוצע יורד.
+            </li>
+            <li>כתבו במשפט איזה דגם מוביל באיחור הממוצע וכיצד ערכי <code>null</code> משפיעים על הממוצע.</li>
+            <li>
+              שמרו כ־Parquet ב־<code>output/model_summary</code> במצב <code>overwrite</code>. קראו
+              בחזרה וודאו שמספר השורות נשמר.
+            </li>
+          </ol>
+          <div class="card-footer">
+            <label class="done-label"><input type="checkbox" data-stage="3" />סיימתי ובדקתי את הפלט</label
+            ><span class="stage-status" data-status="3" aria-hidden="true">READY</span>
+          </div>
+          <div class="submission">
+            <span class="submission-icon" aria-hidden="true">↗</span>
+            <p>
+              <strong>הגשה:</strong> מחברת עם הקוד, הפלט והמסקנה, ותיקיית <code>output/model_summary</code>.
+            </p>
+          </div>
+        </section>
+
+        <nav class="page-navigation" aria-label="מעבר בין עמודים">
+          <a class="btn" id="previous-page" aria-disabled="true" tabindex="-1"
+            ><span aria-hidden="true">→</span><span>העמוד הקודם</span></a
+          >
+          <a class="btn primary" id="next-page" href="#stage-1"
+            ><span id="next-page-label">מתחילים בשלב 1</span><span aria-hidden="true">←</span></a
+          >
+        </nav>
+        <footer class="footer">
+          <span>הקוד והפלט נשמרים במחברת.</span><bdi aria-hidden="true">FLIGHT LAB / SPARK DATAFRAMES</bdi>
+        </footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script>
+      const checks = [...document.querySelectorAll("[data-stage]")];
+      const pages = [...document.querySelectorAll("[data-page]")];
+      const links = [...document.querySelectorAll("[data-page-link]")];
+      const previousPage = document.getElementById("previous-page");
+      const nextPage = document.getElementById("next-page");
+      const prefix = "spark-aircraft-basics-v1-";
+      const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const toast = document.getElementById("toast");
+      let toastTimer;
+      function updateProgress() {
+        const done = checks.filter((check) => check.checked).length;
+        checks.forEach((check) => {
+          const complete = check.checked;
+          check.closest("section").classList.toggle("complete", complete);
+          document
+            .querySelectorAll('[data-nav="' + check.dataset.stage + '"]')
+            .forEach((link) => link.classList.toggle("complete", complete));
+          document.querySelector('[data-status="' + check.dataset.stage + '"]').textContent = complete
+            ? "COMPLETE"
+            : "READY";
+        });
+        document.getElementById("ring-value").style.strokeDashoffset = 100 - (done / checks.length) * 100;
+        document.getElementById("ring-text").textContent = done + "/3";
+        document.getElementById("top-progress").textContent = done + "/3";
+        document.getElementById("progress-description").textContent =
+          done === 0 ? "מוכנים להמראה" : done === 3 ? "כל השלבים הושלמו" : "הושלמו " + done + " מתוך 3 שלבים";
+        return done;
+      }
+      checks.forEach((check) => {
+        try {
+          check.checked = localStorage.getItem(prefix + check.dataset.stage) === "1";
+        } catch (_) {}
+        check.addEventListener("change", () => {
+          try {
+            localStorage.setItem(prefix + check.dataset.stage, check.checked ? "1" : "0");
+          } catch (_) {}
+          const done = updateProgress();
+          if (check.checked) {
+            const card = check.closest("section");
+            card.classList.remove("celebrate");
+            void card.offsetWidth;
+            card.classList.add("celebrate");
+            setTimeout(() => card.classList.remove("celebrate"), 900);
+            toast.textContent =
+              done === 3
+                ? "✦ כל שלושת השלבים הושלמו. מוכנים להגשה!"
+                : "✓ שלב " + check.dataset.stage + " הושלם";
+            toast.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove("show"), 2500);
+          }
+        });
+      });
+      document.getElementById("print").addEventListener("click", () => window.print());
+      let closedPrintDetails = [];
+      window.addEventListener("beforeprint", () => {
+        closedPrintDetails = [...document.querySelectorAll("details:not([open])")];
+        closedPrintDetails.forEach((detail) => {
+          detail.open = true;
+        });
+      });
+      window.addEventListener("afterprint", () => {
+        closedPrintDetails.forEach((detail) => {
+          detail.open = false;
+        });
+        closedPrintDetails = [];
+      });
+      document.querySelectorAll("[data-glow]").forEach((panel) => {
+        let frame;
+        panel.addEventListener("pointermove", (event) => {
+          if (motion.matches || event.pointerType !== "mouse") return;
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(() => {
+            const box = panel.getBoundingClientRect();
+            panel.style.setProperty("--mx", event.clientX - box.left + "px");
+            panel.style.setProperty("--my", event.clientY - box.top + "px");
+          });
+        });
+      });
+      let scrollFrame;
+      function updateScroll() {
+        const root = document.documentElement;
+        document.getElementById("scroll-progress").style.width =
+          (100 * root.scrollTop) / Math.max(1, root.scrollHeight - root.clientHeight) + "%";
+      }
+      function showPage(focusHeading = true) {
+        const requested = window.location.hash.slice(1) || "intro";
+        const index = Math.max(
+          0,
+          pages.findIndex((page) => page.id === requested),
+        );
+        const current = pages[index];
+        pages.forEach((page) => {
+          page.hidden = page !== current;
+        });
+        links.forEach((link) => {
+          const selected = link.getAttribute("href") === "#" + current.id;
+          link.classList.toggle("active", selected);
+          if (selected) link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
+        });
+        const heading = current.querySelector("h1, h2");
+        document.getElementById("page-name").textContent = index === 0 ? "הכנה ונתונים" : heading.textContent;
+        document.getElementById("page-counter").textContent = "עמוד " + (index + 1) + " מתוך " + pages.length;
+        document.title =
+          (index === 0 ? "מעבדת Spark DataFrames" : "שלב " + index + ": " + heading.textContent) +
+          " | Flight Lab";
+        if (index > 0) {
+          previousPage.href = "#" + pages[index - 1].id;
+          previousPage.removeAttribute("aria-disabled");
+          previousPage.removeAttribute("tabindex");
+        } else {
+          previousPage.removeAttribute("href");
+          previousPage.setAttribute("aria-disabled", "true");
+          previousPage.setAttribute("tabindex", "-1");
+        }
+        const lastPage = index === pages.length - 1;
+        nextPage.href = "#" + (lastPage ? "intro" : pages[index + 1].id);
+        document.getElementById("next-page-label").textContent = lastPage
+          ? "חזרה להתחלה"
+          : index === 0
+            ? "מתחילים בשלב 1"
+            : "לשלב " + (index + 1);
+        toast.classList.remove("show");
+        clearTimeout(toastTimer);
+        if (focusHeading) heading.focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: "instant" });
+        updateScroll();
+      }
+      window.addEventListener("hashchange", () => showPage());
+      window.addEventListener(
+        "scroll",
+        () => {
+          cancelAnimationFrame(scrollFrame);
+          scrollFrame = requestAnimationFrame(updateScroll);
+        },
+        { passive: true },
+      );
+      window.addEventListener("resize", updateScroll, { passive: true });
+      updateProgress();
+      showPage(false);
+    </script>
+  </body>
+</html>
